@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Studio Arcade — Minimal Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #070b0a;
+      --bg-glow: #0f241d;
+      --card-bg: rgba(15, 23, 21, 0.74);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text-primary: #f4f6f5;
+      --text-secondary: #8ea199;
+      --text-muted: #5b6d65;
+      --accent-emerald: #10b981;
+      --accent-gold: #d4af37;
+      --accent-cyan: #22d3ee;
+      --accent-rose: #f43f5e;
+      --accent-lavender: #a78bfa;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      background: radial-gradient(ellipse 90% 45% at 50% 0%, var(--bg-glow) 0%, var(--bg-base) 70%);
+      padding: env(safe-area-inset-top, 14px) 16px env(safe-area-inset-bottom, 28px);
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding-top: 8px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .bank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+    }
+
+    .bank-lbl { color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
+    .bank-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 14px; color: var(--accent-gold); }
+
+    .refill-btn {
+      border: none;
+      background: rgba(212, 175, 55, 0.18);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .header {
+      margin-bottom: 22px;
+    }
+
+    .header h1 {
+      font-size: clamp(28px, 6vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 6px;
+    }
+
+    .header p {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      max-width: 540px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 22px 0 10px 4px;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .games-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+      }
+    }
+
+    @media (min-width: 900px) {
+      .games-grid.arcade-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px;
+      border-radius: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .game-card:active { transform: scale(0.985); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .game-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .stat-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+    }
+
+    .card-body h2 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .card-body p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.48;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .play-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #34d399;
+    }
+
+    .gold .play-cta { color: var(--accent-gold); }
+    .gold .game-icon { color: var(--accent-gold); border-color: rgba(212, 175, 55, 0.35); background: rgba(212, 175, 55, 0.12); }
+
+    .emerald .game-icon { color: var(--accent-emerald); border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.12); }
+    .rose .game-icon { color: #fb7185; border-color: rgba(244, 63, 94, 0.35); background: rgba(244, 63, 94, 0.12); }
+    .lavender .game-icon { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.12); }
+    .cyan .game-icon { color: #67e8f9; border-color: rgba(34, 211, 238, 0.35); background: rgba(34, 211, 238, 0.12); }
+
+    .footer-note {
+      margin-top: 26px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="eyebrow">Studio Arcade</div>
+      <div class="bank-pill">
+        <span class="bank-lbl">Shared Bank</span>
+        <span class="bank-val" id="sharedBank">$1,000</span>
+        <button class="refill-btn" id="refillBtn" title="Reset Bankroll to $1,000">Refill</button>
+      </div>
+    </div>
+
+    <header class="header">
+      <h1>Pick a game.</h1>
+      <p>Minimal, self-contained HTML5 games designed for mobile touchscreens and desktop. All wagering games share one unified bankroll.</p>
+    </header>
+
+    <div class="section-title">Casino &amp; Wagering · Shared Bankroll</div>
+    <section class="games-grid">
+      <a class="game-card gold" href="blackjack.html">
+        <div class="card-top">
+          <div class="game-icon">♠</div>
+          <span class="stat-chip">3:2 · S17</span>
+        </div>
+        <div class="card-body">
+          <h2>Blackjack 21</h2>
+          <p>6-deck shoe, Split &amp; Double Down with crisp 3D hole-card reveals.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Cards</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+
+      <a class="game-card emerald" href="mines.html">
+        <div class="card-top">
+          <div class="game-icon">💎</div>
+          <span class="stat-chip">5×5 Grid</span>
+        </div>
+        <div class="card-body">
+          <h2>Mines</h2>
+          <p>Uncover emerald gems to climb multipliers and cash out before hitting a mine.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Risk &amp; Strategy</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+
+      <a class="game-card rose" href="roulette.html">
+        <div class="card-top">
+          <div class="game-icon">◎</div>
+          <span class="stat-chip">European 0–36</span>
+        </div>
+        <div class="card-body">
+          <h2>Roulette</h2>
+          <p>Smooth spinning wheel with inside straight-up bets and outside color/dozen bets.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Wheel</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+
+      <a class="game-card gold" href="ribbon-drift.html">
+        <div class="card-top">
+          <div class="game-icon">➤</div>
+          <span class="stat-chip" id="rdBest">Best: 0</span>
+        </div>
+        <div class="card-body">
+          <h2>Ribbon Drift</h2>
+          <p>One-button endless drifting with an optional Risk $100 mode that settles on crash.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Arcade + Cash Out</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+    </section>
+
+    <div class="section-title">Arcade &amp; Puzzle</div>
+    <section class="games-grid arcade-3">
+      <a class="game-card emerald" href="brick-breaker.html">
+        <div class="card-top">
+          <div class="game-icon">◈</div>
+          <span class="stat-chip" id="bbBest">Best: 0</span>
+        </div>
+        <div class="card-body">
+          <h2>Brick Breaker</h2>
+          <p>Touch-drag paddle, ×3 multi-ball, Fireball, Speed/Slow, and Skull hazards.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Reflex</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+
+      <a class="game-card lavender" href="orb-merge.html">
+        <div class="card-top">
+          <div class="game-icon">◔</div>
+          <span class="stat-chip" id="omBest">Best: 0</span>
+        </div>
+        <div class="card-body">
+          <h2>Orb Merge</h2>
+          <p>Drop pastel orbs and fuse matching tiers in a calm physics container.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Physics Puzzle</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+
+      <a class="game-card cyan" href="letter-pop.html">
+        <div class="card-top">
+          <div class="game-icon">A</div>
+          <span class="stat-chip" id="lpBest">Best: 0</span>
+        </div>
+        <div class="card-body">
+          <h2>Letter Pop</h2>
+          <p>60-second tactile keycap cascade. Swipe adjacent letters to pop 3+ letter words.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Word Cascade</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
+    </section>
+
+    <p class="footer-note">All bankroll &amp; high-score data is stored locally in your browser.</p>
+  </div>
+
+  <script>
+    (() => {
+      const BANK_KEY = 'studio_arcade_bankroll_v1';
+      const bankEl = document.getElementById('sharedBank');
+      const refillBtn = document.getElementById('refillBtn');
+
+      function renderBank() {
+        let val = 1000;
+        try {
+          const raw = parseFloat(localStorage.getItem(BANK_KEY));
+          if (!Number.isNaN(raw) && raw >= 0) val = Math.round(raw * 100) / 100;
+          else localStorage.setItem(BANK_KEY, '1000');
+        } catch (_) {}
+        bankEl.textContent = '$' + val.toLocaleString('en-US', { minimumFractionDigits: val % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+        refillBtn.style.display = val <= 0 ? 'inline-block' : 'none';
+      }
+
+      refillBtn.addEventListener('click', () => {
+        try { localStorage.setItem(BANK_KEY, '1000'); } catch (_) {}
+        renderBank();
+      });
+
+      const bestMap = [
+        ['studio_brick_breaker_best_v1', 'bbBest'],
+        ['studio_orb_merge_best_v1', 'omBest'],
+        ['studio_ribbon_drift_best_v1', 'rdBest'],
+        ['studio_letter_pop_best_v1', 'lpBest']
+      ];
+      for (const [key, id] of bestMap) {
+        try {
+          const v = parseInt(localStorage.getItem(key) || '0', 10);
+          if (!Number.isNaN(v)) document.getElementById(id).textContent = 'Best: ' + v.toLocaleString('en-US');
+        } catch (_) {}
+      }
+
+      renderBank();
+      window.addEventListener('focus', renderBank);
+    })();
+  </script>
+</body>
+</html>

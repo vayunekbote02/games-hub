@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Orb Merge — Studio Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #070b0a;
+      --bg-glow: #11221e;
+      --glass-bg: rgba(15, 23, 21, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --text-primary: #f4f6f5;
+      --text-secondary: #8ea199;
+      --accent-emerald: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 8px) 12px env(safe-area-inset-bottom, 12px);
+      background: radial-gradient(ellipse 90% 55% at 50% 20%, var(--bg-glow) 0%, var(--bg-base) 75%);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0 8px;
+      flex-shrink: 0;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .lbl { color: var(--text-secondary); font-family: 'Inter', sans-serif; font-size: 10px; text-transform: uppercase; }
+
+    .next-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 22px;
+      background: rgba(11, 20, 18, 0.88);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      background: rgba(7, 11, 10, 0.78);
+      backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .overlay h1 { font-size: 26px; font-weight: 700; }
+    .overlay p { font-size: 14px; color: var(--text-secondary); max-width: 260px; }
+
+    .btn-primary {
+      height: 46px;
+      padding: 0 26px;
+      border-radius: 13px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03150e;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-top: 8px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="back-btn" href="index.html">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Arcade
+      </a>
+      <div class="stats">
+        <div class="pill"><span class="lbl">Next</span><span class="next-dot" id="nextDot"></span></div>
+        <div class="pill"><span class="lbl">Score</span><span id="scoreVal">0</span></div>
+        <div class="pill"><span class="lbl">Best</span><span id="bestVal">0</span></div>
+      </div>
+    </header>
+
+    <main class="stage-wrap" id="stageWrap">
+      <canvas id="orbCanvas"></canvas>
+      <div class="overlay hidden" id="gameOverOverlay">
+        <h1>Overflow!</h1>
+        <p id="finalScoreText">Score: 0</p>
+        <button class="btn-primary" id="restartBtn">Play Again</button>
+      </div>
+    </main>
+
+    <div class="hint">Drag to aim · Release or tap to drop matching orbs</div>
+  </div>
+
+  <script>
+    (() => {
+      const BEST_KEY = 'studio_orb_merge_best_v1';
+
+      // Curated soft pastel tiers
+      const TIERS = [
+        { r: 15, color: '#99f6e4', rim: '#5eead4', pts: 2 },   // Mint
+        { r: 21, color: '#bae6fd', rim: '#7dd3fc', pts: 4 },   // Sky Blue
+        { r: 27, color: '#ddd6fe', rim: '#c4b5fd', pts: 8 },   // Lavender
+        { r: 34, color: '#fed7aa', rim: '#fdba74', pts: 16 },  // Peach
+        { r: 42, color: '#fef08a', rim: '#fde047', pts: 32 },  // Butter Yellow
+        { r: 51, color: '#fecdd3', rim: '#fda4af', pts: 64 },  // Soft Coral
+        { r: 60, color: '#bbf7d0', rim: '#86efac', pts: 128 }, // Sage
+        { r: 70, color: '#c7d2fe', rim: '#a5b4fc', pts: 256 }, // Periwinkle
+        { r: 82, color: '#fde68a', rim: '#f59e0b', pts: 512 }  // Cream Gold
+      ];
+
+      const canvas = document.getElementById('orbCanvas');
+      const ctx = canvas.getContext('2d');
+      const stageWrap = document.getElementById('stageWrap');
+      const nextDot = document.getElementById('nextDot');
+      const scoreVal = document.getElementById('scoreVal');
+      const bestVal = document.getElementById('bestVal');
+      const overlay = document.getElementById('gameOverOverlay');
+      const finalScoreText = document.getElementById('finalScoreText');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const state = {
+        w: 360,
+        h: 540,
+        dpr: 1,
+        topLineY: 82,
+        aimX: 180,
+        curTier: 0,
+        nextTier: 1,
+        canDrop: true,
+        dropCooldown: 0,
+        orbs: [],
+        score: 0,
+        best: parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0,
+        overflowTimer: 0,
+        gameOver: false,
+        lastTime: 0
+      };
+
+      function resize() {
+        const rect = stageWrap.getBoundingClientRect();
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.w = rect.width;
+        state.h = rect.height;
+        canvas.width = Math.floor(state.w * state.dpr);
+        canvas.height = Math.floor(state.h * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        state.topLineY = Math.max(74, state.h * 0.14);
+        state.aimX = Math.max(30, Math.min(state.w - 30, state.aimX || state.w / 2));
+      }
+
+      function randomSpawnTier() {
+        return Math.floor(Math.random() * 4);
+      }
+
+      function updateHUD() {
+        scoreVal.textContent = state.score;
+        if (state.score > state.best) {
+          state.best = state.score;
+          localStorage.setItem(BEST_KEY, String(state.best));
+        }
+        bestVal.textContent = state.best;
+        nextDot.style.background = TIERS[state.nextTier].color;
+      }
+
+      function resetGame() {
+        state.orbs = [];
+        state.score = 0;
+        state.overflowTimer = 0;
+        state.gameOver = false;
+        state.canDrop = true;
+        state.curTier = randomSpawnTier();
+        state.nextTier = randomSpawnTier();
+        overlay.classList.add('hidden');
+        updateHUD();
+      }
+
+      function dropOrb() {
+        if (state.gameOver || !state.canDrop) return;
+        const t = TIERS[state.curTier];
+        const x = Math.max(t.r + 4, Math.min(state.w - t.r - 4, state.aimX));
+        state.orbs.push({
+          x,
+          y: state.topLineY - t.r - 6,
+          vx: (Math.random() - 0.5) * 8,
+          vy: 20,
+          tier: state.curTier,
+          r: t.r,
+          scale: 1,
+          age: 0
+        });
+        state.curTier = state.nextTier;
+        state.nextTier = randomSpawnTier();
+        state.canDrop = false;
+        state.dropCooldown = 0.42;
+        updateHUD();
+      }
+
+      function stepPhysics(dt) {
+        if (state.gameOver) return;
+
+        if (!state.canDrop) {
+          state.dropCooldown -= dt;
+          if (state.dropCooldown <= 0) state.canDrop = true;
+        }
+
+        const gravity = 760;
+        const damping = 0.992;
+
+        for (const o of state.orbs) {
+          o.age += dt;
+          o.vy += gravity * dt;
+          o.vx *= damping;
+          o.vy *= damping;
+          o.x += o.vx * dt;
+          o.y += o.vy * dt;
+          if (o.scale > 1) o.scale = Math.max(1, o.scale - dt * 2.5);
+
+          // Walls & floor
+          if (o.x - o.r < 0) { o.x = o.r; o.vx = Math.abs(o.vx) * 0.35; }
+          if (o.x + o.r > state.w) { o.x = state.w - o.r; o.vx = -Math.abs(o.vx) * 0.35; }
+          if (o.y + o.r > state.h) { o.y = state.h - o.r; o.vy = -Math.abs(o.vy) * 0.22; o.vx *= 0.94; }
+        }
+
+        // Circle-circle collisions & merges (2 solver iterations for stability)
+        for (let iter = 0; iter < 2; iter++) {
+          for (let i = 0; i < state.orbs.length; i++) {
+            for (let j = i + 1; j < state.orbs.length; j++) {
+              const a = state.orbs[i];
+              const b = state.orbs[j];
+              if (!a || !b) continue;
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const minDist = a.r + b.r;
+              const distSq = dx * dx + dy * dy;
+
+              if (distSq < minDist * minDist) {
+                // Merge matching tiers
+                if (a.tier === b.tier && a.tier < TIERS.length - 1) {
+                  const newTier = a.tier + 1;
+                  const nt = TIERS[newTier];
+                  const mx = (a.x + b.x) / 2;
+                  const my = (a.y + b.y) / 2;
+                  state.score += nt.pts;
+                  updateHUD();
+
+                  state.orbs.splice(j, 1);
+                  state.orbs.splice(i, 1);
+                  state.orbs.push({
+                    x: Math.max(nt.r, Math.min(state.w - nt.r, mx)),
+                    y: Math.min(state.h - nt.r, my),
+                    vx: 0,
+                    vy: -35,
+                    tier: newTier,
+                    r: nt.r,
+                    scale: 1.24,
+                    age: 0.5
+                  });
+                  i--;
+                  break;
+                }
+
+                // Elastic separation
+                const dist = Math.sqrt(distSq) || 0.01;
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const overlap = minDist - dist;
+                a.x -= nx * overlap * 0.5;
+                a.y -= ny * overlap * 0.5;
+                b.x += nx * overlap * 0.5;
+                b.y += ny * overlap * 0.5;
+
+                const rvx = b.vx - a.vx;
+                const rvy = b.vy - a.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+                if (velAlongNormal < 0) {
+                  const impulse = -(1 + 0.18) * velAlongNormal * 0.5;
+                  a.vx -= impulse * nx;
+                  a.vy -= impulse * ny;
+                  b.vx += impulse * nx;
+                  b.vy += impulse * ny;
+                }
+              }
+            }
+          }
+        }
+
+        // Check overflow line
+        let anyAbove = false;
+        for (const o of state.orbs) {
+          if (o.age > 1.1 && o.y - o.r < state.topLineY) {
+            anyAbove = true;
+            break;
+          }
+        }
+        if (anyAbove) {
+          state.overflowTimer += dt;
+          if (state.overflowTimer > 1.35) {
+            state.gameOver = true;
+            finalScoreText.textContent = `Score: ${state.score} · Best: ${state.best}`;
+            overlay.classList.remove('hidden');
+          }
+        } else {
+          state.overflowTimer = Math.max(0, state.overflowTimer - dt * 2);
+        }
+      }
+
+      function drawOrb(x, y, r, tier, alpha = 1) {
+        const t = TIERS[tier];
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.28, t.color);
+        grad.addColorStop(1, t.rim);
+
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Minimalist dot-eyes
+        const eyeOffsetX = r * 0.24;
+        const eyeY = y - r * 0.05;
+        const eyeR = Math.max(1.5, r * 0.085);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath();
+        ctx.arc(x - eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+        ctx.arc(x + eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, state.w, state.h);
+
+        // Dashed top limit line
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = state.overflowTimer > 0.2 ? 'rgba(244, 63, 94, 0.75)' : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(12, state.topLineY);
+        ctx.lineTo(state.w - 12, state.topLineY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Aim guide & preview orb
+        if (state.canDrop && !state.gameOver) {
+          const t = TIERS[state.curTier];
+          const px = Math.max(t.r + 4, Math.min(state.w - t.r - 4, state.aimX));
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.beginPath();
+          ctx.moveTo(px, state.topLineY - t.r);
+          ctx.lineTo(px, state.h);
+          ctx.stroke();
+          ctx.restore();
+
+          drawOrb(px, state.topLineY - t.r - 8, t.r, state.curTier, 0.9);
+        }
+
+        // Orbs
+        for (const o of state.orbs) {
+          drawOrb(o.x, o.y, o.r * o.scale, o.tier, 1);
+        }
+      }
+
+      function loop(ts) {
+        const dt = Math.min(0.028, (ts - (state.lastTime || ts)) / 1000);
+        state.lastTime = ts;
+        stepPhysics(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      function setAim(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        state.aimX = clientX - rect.left;
+      }
+
+      canvas.addEventListener('pointerdown', e => setAim(e.clientX));
+      canvas.addEventListener('pointermove', e => setAim(e.clientX));
+      canvas.addEventListener('pointerup', e => { setAim(e.clientX); dropOrb(); });
+      restartBtn.addEventListener('click', resetGame);
+      window.addEventListener('resize', resize);
+
+      resize();
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Letter Pop — Studio Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #070b0a;
+      --bg-glow: #0f221d;
+      --glass-bg: rgba(15, 23, 21, 0.8);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --text-primary: #f4f6f5;
+      --text-secondary: #8ea199;
+      --accent-emerald: #10b981;
+      --accent-gold: #d4af37;
+      --accent-rose: #f43f5e;
+      --key-bg: #15241f;
+      --key-bottom: #0b1411;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100dvh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 10px) 14px env(safe-area-inset-bottom, 14px);
+      background: radial-gradient(ellipse 90% 55% at 50% 25%, var(--bg-glow) 0%, var(--bg-base) 75%);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .lbl { color: var(--text-secondary); font-family: 'Inter', sans-serif; font-size: 10px; text-transform: uppercase; }
+    .timer-warn { color: var(--accent-rose); border-color: rgba(244, 63, 94, 0.45); }
+
+    /* Current Word Preview */
+    .word-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+      transition: all 0.15s ease;
+    }
+
+    .word-bar.valid {
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    /* 5x5 Mechanical Keycap Grid */
+    .grid-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .letter-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      width: min(100%, 370px);
+      aspect-ratio: 1 / 1;
+      touch-action: none;
+    }
+
+    .key-tile {
+      border-radius: 13px;
+      background: var(--key-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 5px solid var(--key-bottom);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-bottom-width 0.1s ease, background 0.12s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .key-tile.selected {
+      transform: translateY(3px);
+      border-bottom-width: 2px;
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(16, 185, 129, 0.65);
+      color: #6ee7b7;
+    }
+
+    .key-tile.pop {
+      animation: tilePop 0.26s ease;
+    }
+
+    @keyframes tilePop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.14); background: rgba(212, 175, 55, 0.35); }
+      100% { transform: scale(1); }
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-top: 6px;
+    }
+
+    .shuffle-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      background: rgba(7, 11, 10, 0.84);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 26px; font-weight: 700; }
+    .overlay p { font-size: 13.5px; color: var(--text-secondary); max-width: 260px; line-height: 1.5; }
+
+    .btn-primary {
+      height: 46px;
+      padding: 0 26px;
+      border-radius: 13px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03150e;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="back-btn" href="index.html">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Arcade
+      </a>
+      <div class="stats">
+        <div class="pill" id="timerPill"><span class="lbl">Time</span><span id="timeVal">60s</span></div>
+        <div class="pill"><span class="lbl">Score</span><span id="scoreVal">0</span></div>
+        <div class="pill"><span class="lbl">Best</span><span id="bestVal">0</span></div>
+      </div>
+    </header>
+
+    <div class="word-bar" id="wordBar">DRAG TO SPELL</div>
+
+    <main class="grid-wrap">
+      <div class="letter-grid" id="letterGrid"></div>
+      <div class="overlay" id="overlay">
+        <h1 id="overlayTitle">Letter Pop</h1>
+        <p id="overlayDesc">Swipe across adjacent tiles to spell 3+ letter words. 5+ letter words add +4s bonus time!</p>
+        <button class="btn-primary" id="startBtn">Start 60s Run</button>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span id="streakText">Streak: 1×</span>
+      <button class="shuffle-btn" id="shuffleBtn">Shuffle Board</button>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const BEST_KEY = 'studio_letter_pop_best_v1';
+      // Compact curated 3-6 letter English vocabulary
+      const WORDS = new Set((
+        'ace act add age ago aid aim air ale all and ant any ape apt arc are ark arm art ash ask ate awe axe ' +
+        'bad bag ban bar bat bay bed bee beg bet bid big bin bit boa bob bog boo bow box boy bud bug bun bus but buy bye ' +
+        'cab cad cam can cap car cat caw cob cod cog con coo cop cot cow cox coy cry cub cud cue cup cur cut ' +
+        'dab dad dam dan day deb den dew did die dig dim din dip doe dog don dot dry dub dud due dug duh dun duo dye ' +
+        'ear eat ebb eel egg ego elk elm emu end era ere erg err eve ewe eye ' +
+        'fab fad fan far fat fax fed fee fen few fib fig fin fir fit fix flu fly fob foe fog for fox fry fun fur ' +
+        'gab gad gag gal gam gap gas gay gel gem get gig gin gnu gob god got gum gun gut guy gym ' +
+        'had hag ham has hat hay hem hen her hew hex hey hid him hip his hit hob hod hoe hog hop hot how hub hue hug huh hum hut ' +
+        'ice icy ill imp ink inn ion ire irk ivy ' +
+        'jab jag jam jar jaw jay jet jig job jog jot joy jug jut ' +
+        'keg ken key kid kin kit ' +
+        'lab lac lad lag lap law lax lay lea led lee leg let lid lie lip lit lob log loo lop lot low lug lye ' +
+        'mad mag man map mar mat maw max may men met mew mid mix mob mod mom moo mop mow mud mug mum ' +
+        'nab nag nap nay net new nib nil nip nit nod nor not now nub nun nut ' +
+        'oak oar oat odd ode off oft oil old ole one opt orb ore our out ova owe owl own ' +
+        'pad pal pan pap par pat paw pay pea peg pen pep per pet pew pic pie pig pin pit ply pod poi pol pop pot pow pro pry pub pug pun pup pus put ' +
+        'rad rag ram ran rap rat raw ray red ref rep rib rid rig rim rip rob rod roe rot row rub rue rug rum run rut rye ' +
+        'sac sad sag sap sat saw sax say sea sec see set sew she shy sin sip sir sit six ski sky sly sob sod son sop sot sow soy spa spy sty sub sue sum sun sup ' +
+        'tab tad tag tan tap tar tat tax tea tee ten the thy tic tie tin tip toe tog tom ton too top tot tow toy try tub tug tun two ' +
+        'urn use ' +
+        'van vat vet vex via vie vim vow ' +
+        'wad wag wan war was wax way web wed wee wet who why wig win wit woe wok won woo wow wry ' +
+        'yak yam yap yaw yea yes yet yew yin yip yon you yow ' +
+        'zag zap zed zee zen zig zip zoo ' +
+        'able ache acid acre aged aide ally also alto amid anew arch area army arts atom aunt auto avid away axis ' +
+        'baby back bail bait bake bald bale ball balm band bane bang bank bare bark barn base bash bask bass bath bead beak beam bean bear beat beck beef been beer beet bell belt bend bent berg best beta bias bide bike bile bill bind bird bite blah bled blew blob blog blot blow blue blur boar boat bode body boil bold bolt bomb bond bone bony book boom boon boot bore born boss both bout bowl brag bran bred brew brim brow buck buds buff bulb bulk bull bump burn burp bury bush busy buzz ' +
+        'cafe cage cake calf call calm came camp cane cape card care carp cart case cash cask cast cave cell cent chat chef chew chic chin chip chop chow chug chum cite city clad clam clan clap claw clay clef clip clod clog clop clot club clue coal coat coax cobb code coil coin cold cole colt comb come cone cook cool cope copy cord core cork corn cost cosy coup cove cowl cozy crab cram crew crib crop crow crux cube cuff cull cult curb curd cure curl cusp cute ' +
+        'dabs dale dame damp dare dark darn dart dash data date dawn days dead deaf deal dean dear debt deck deed deem deep deer deft defy deli dell demo dent deny desk dial dice died diet dime dine ding dint dire dirt disc dish disk dive dock does doge dole doll dome done doom door dope dork dorm dose dote doth dove down doze drab drag dram draw drew drip drop drum dual duck duct dude duel duet duke dull duly dumb dump dune dung dunk dusk dust duty ' +
+        'each earl earn ease east easy eats echo edge edit eels eggs else emit ends envy epic even ever evil exam exec exit expo eyed eyes ' +
+        'face fact fade fail fain fair fake fall fame fang fare farm fast fate fawn faze fear feat feed feel feet fell felt fend fern fest feud fiat fief fife file fill film filter find fine fink fire firm fish fist five fixd fizz flab flag flak flam flap flat flaw flax flay flea fled flee flew flex flip flit floe flog flop flow flue flux foam foil fold folk fond font food fool foot ford fore fork form fort foul four fowl fray free fret frog from fuel full fume fund funk furl fury fuse fuss fuzz ' +
+        'gain gait gala gale gall game gang gape garb gash gasp gate gave gaze gear geek geld gems gene gent germ geta gift gild gill gilt girl gist give glad glee glen glib glob glom glow glue glum glut goad goal goat goes gold golf gone gong good goof gore gory gosh gout grab grad gram gran gray grew grey grid grim grin grip grit grog grow grub grug gull gulp gums gunk guru gush gust guys ' +
+        'hack hail hair hale half hall halo halt hand hang hank hard hare hark harm harp hart hash hasp hast hate hath haul have hawk haze hazy head heal heap hear heat heed heel heft heir held hell helm help hemp herb herd here hero hers hewn hick hide high hike hill hilt hind hint hire hiss hive hoard hoax hobo hock hold hole holy home hone hood hoof hook hoop hoot hope horn hose host hour howl hubs huck huff huge hula hulk hull hump hung hunk hunt hurl hurt hush husk hymn hype ' +
+        'ibex iced ices icon idea idle idly idol iglu ills inch info inks into ions iris iron isle item ' +
+        'jack jade jail jape java jazz jean jeep jeer jell jerk jest jets jibe jilt jinx jive jobs jock join joke jolt josh jots joys judo jugs jump june junk jury just jute ' +
+        'kale keel keen keep kelp kens kept kerb kern keys kick kids kill kiln kilo kilt kind king kink kiss kite kith kits kiwi knee knew knit knob knot know ' +
+        'lace lack lads lady laid lain lair lake lamb lame lamp land lane lank laps lard lark lash lass last late lath laud lava lave lawn laws lays lazy lead leaf leak lean leap leas left legs lend lens lent less lest levy lewd liar lice lick lids lied lien lieu life lift like lilt lily limb lime limo limp line ling link lint lion lips list lite live load loaf loam loan lobe lock lode loft logo loin lone long look loom loon loop loot lope lord lore lose loss lost lots loud lout love lowe luck luge lugs lull lump lung lure lurk lush lust lute luxe ' +
+        'mace made mage magi maid mail maim main make male mall malt mama mane many maps mara mare mark marl mars mart mash mask mass mast mate math maul mayo maze mead meal mean meat meek meet meld melt memo mend menu mere mesh mess meta mice mild mile milk mill mime mind mine mini mink mint mire mirk miss mist mite mitt moan moat mock mode mold mole molt moms monk mood moon moor moot mope more morn moss most moth move much muck muds muff mugs mule mull mums murk muse mush musk must mute mutt myth ' +
+        'nail name nape naps narc nave navy near neat neck need neon nerd nest nets news newt next nice nick nigh nine nips node nods noel noir none nook noon norm nose nosy note noun nova nude nuke null numb nuts ' +
+        'oafs oaks oars oath oats obey odds odes odor offs oils oily okay okra olds oleo omen omit once ones onto onus onyx oops ooze opal open opts oral orbs orca ores orgy ours oust outs oval oven over owed owes owls owns ' +
+        'pace pack pact pads page paid pail pain pair pale pall palm pane pang pans pant papa pare park part pass past pate path pats pave pawl pawn paws pays peak peal pear peas peat peck peek peel peep peer pelt pens pent peon perk perm pert peso pest pets pews pick pied pier pies pigs pike pile pill pimp pine ping pink pins pint pipe pish piss pita pith pits pity plan play plea pled plod plop plot plow ploy plug plum plus pock pods poem poet poke poky pole poll polo pomp pond pone pong pony poof pool poor pope pops pore pork porn port pose posh post posy pots pour pout pram pray prep prey prig prim prod prof prom prop pros prow pubs puck puff pugs puke pull pulp puma pump puns punt puny pupa pups pure purr push puss puts putt pyre ' +
+        'quad quay quid quip quit quiz ' +
+        'race rack racy raft rage rags raid rail rain rake ramp rams rang rank rant raps rapt rare rash rasp rate rats rave rawr rays raze read real ream reap rear redo reed reef reek reel rein rely rend rent repo reps rest rice rich rick ride rids rife riff rift rigs rill rime rind ring rink riot ripe rips rise risk rite road roam roar robe robs rock rode rods roes role roll rome romp rood roof rook room root rope rose rosy rote rots rout rove rows rube rubs ruby ruck rude rued rues ruff rugs ruin rule rump rums rune rung runs runt ruse rush rusk rust ruts ' +
+        'sack safe saga sage sago said sail sake sale salt same sand sane sang sank sans saps sari sash sate save saws says scab scad scam scan scar scat scot scow scum seal seam sear seas seat sect seed seek seem seen seep seer self sell semi send sent sept serf sets sewn shah sham shed shin ship shod shoe shoo shop shot show shun shut sick side sift sigh sign silk sill silo silt sine sing sink sins sips sire site sits size skew skid skim skin skip skit slab slag slam slap slat slaw slay sled slew slid slim slip slit slob sloe slog slop slot slow slue slug slum slur smit smog smug smut snag snap snip snit snob snot snow snub snug soak soap soar sobs sock soda sods sofa soft soil sold sole solo some song sons soon soot sops sore sort soul soup sour sown sows span spar spas spat spay spec sped spew spin spit spot spry spud spun spur stab stag star stay stem step stew stir stop stow stub stud stun stye subs such suck suds sued sues suit sulk sums sung sunk suns sups sure surf swab swag swam swan swap swat sway swim swig swim sync ' +
+        'tabs tack taco tact tags tail take tale talk tall tame tamp tang tank tans tape taps tare tarn tarp tars tart task taut taxi teak teal team tear teas teat tech teed teem teen tees tell temp tend tens tent term tern test text than that thaw thee them then thew they thin this thou thud thug thus tick tide tidy tied tier ties tiff tike tile till tilt time tine ting tins tint tiny tips tire toad toed toes toff toga togs toil told toll tomb tome tone tong tons took tool toot tope tops tore torn tort toss tote tots tour tout town toys tram trap tray tree trek trim trio trip trod trot true tsar tuba tube tubs tuck tuft tugs tuna tune tuns turf turn tusk tutu twig twin twit twos type typo ' +
+        'ugly ulna undo unit unto upon urge urns used user uses ' +
+        'vain vale vamp vane vans vary vase vast vats veal veer veil vein vend vent verb very vest veto vets vial vibe vice vied vies view vile vine visa vise void volt vote vows ' +
+        'wade wads waft wage wags waif wail wait wake walk wall wand wane want ward ware warm warn warp wars wart wary wash wasp wast watt wave wavy waxy ways weak weal wean wear webs weds weed week weep weft weir weld well welt wend went wept were west wets wham what whee when whet whey whim whip whir whit whiz whom wick wide wife wigs wild wile will wilt wily wimp wind wine wing wink wino wins wipe wire wiry wise wish wisp wist wits woad woes woke woks wolf womb wont wood woof wool woos word wore work worm worn wort wove wows wrap wren writ ' +
+        'yack yaks yams yank yaps yard yarn yawp yaws yeah year yeas yell yelp yens yeti yews yips yoga yogi yoke yolk yond yore your yowl yows yuck yule ' +
+        'zany zaps zeal zebu zeds zees zero zest zeta zinc zing zion zips zone zoom zoon zoos ' +
+        'about above abuse actor acute admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone along alter among anger angle angry apart apple apply arena argue arise array aside asset audio audit avoid award aware ' +
+        'badge badly baker bases basic basis beach began begin begun being below bench billy birth black blame blind block blood board boost booth bound brain brand bread break breed brief bring broad broke brown build built buyer ' +
+        'cable calif carry catch cause chain chair chart chase cheap check chest chief child china chose civil claim class clean clear click clock close coach coast could count court cover craft crash cream crime cross crowd crown curve cycle ' +
+        'daily dance dated dealt death debut delay depth doing doubt dozen draft drama drawn dream dress drink drive drove dying ' +
+        'eager early earth eight elite empty enemy enjoy enter entry equal error event every exact exist extra ' +
+        'faith false fault fiber field fifth fifty fight final first fixed flash fleet floor fluid focus force forth forty forum found frame frank fraud fresh front fruit fully funny ' +
+        'giant given glass globe going grace grade grand grant grass great green gross group grown guard guess guest guide ' +
+        'happy harry heart heavy hence henry horse hotel house human ' +
+        'ideal image index inner input issue ' +
+        'japan jimmy joint jones judge ' +
+        'known ' +
+        'label large laser later laugh layer learn lease least leave legal level lewis light limit links lives local logic loose lower lucky lunch ' +
+        'lying magic major maker march maria match maybe mayor meant media metal might minor minus mixed model money month moral motor mount mouse mouth movie music ' +
+        'needs never newly night noise north noted novel nurse ' +
+        'occur ocean offer often order other ought ' +
+        'paint panel paper party peace peter phase phone photo piece pilot pitch place plain plane plant plate point pound power press price pride prime print prior prize proof proud prove ' +
+        'queen quick quiet quite ' +
+        'radio raise range rapid ratio reach react ready refer right rival river robin roger roman rough round route royal rural ' +
+        'scale scene scope score sense serve seven shall shape share sharp sheet shelf shell shift shirt shock shoot short shown sight since sixth sixty sized skill sleep slide small smart smile smith smoke solid solve sorry sound south space spare speak speed spend spent split spoke sport staff stage stake stand start state steam steel stick still stock stone stood store storm story strip stuck study stuff style sugar suite super sweet ' +
+        'table taken taste taxes teach teeth terry texas thank theft their theme there these thick thing think third those three threw throw tight times tired title today topic total touch tough tower track trade train treat trend trial tried tries truck truly trust truth twice ' +
+        'under undue union unity until upper upset urban usage usual ' +
+        'valid value video virus visit vital voice ' +
+        'waste watch water wheel where which while white whole whose woman women world worry worse worst worth would wound write wrong wrote ' +
+        'yield young youth'
+      ).split(' '));
+
+      const LETTERS = 'EEEEEEEEEEEEAAAAAAAAAIIIIIIIIIOOOOOOOONNNNNNRRRRRRTTTTTTLLLLSSSSUUUUDDDDGGGBBCCMMPPFFHHVVWWYYKJXQZ';
+
+      const gridEl = document.getElementById('letterGrid');
+      const wordBar = document.getElementById('wordBar');
+      const timeVal = document.getElementById('timeVal');
+      const timerPill = document.getElementById('timerPill');
+      const scoreVal = document.getElementById('scoreVal');
+      const bestVal = document.getElementById('bestVal');
+      const streakText = document.getElementById('streakText');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayDesc = document.getElementById('overlayDesc');
+      const startBtn = document.getElementById('startBtn');
+      const shuffleBtn = document.getElementById('shuffleBtn');
+
+      const state = {
+        board: [],
+        selected: [],
+        dragging: false,
+        running: false,
+        timeLeft: 60,
+        score: 0,
+        best: parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0,
+        streak: 1,
+        timerId: null
+      };
+
+      function randomLetter() {
+        return LETTERS[Math.floor(Math.random() * LETTERS.length)];
+      }
+
+      function initBoard() {
+        state.board = Array.from({ length: 25 }, () => randomLetter());
+        renderBoard();
+      }
+
+      function renderBoard(popIndices = []) {
+        gridEl.innerHTML = '';
+        state.board.forEach((ch, idx) => {
+          const tile = document.createElement('div');
+          tile.className = 'key-tile';
+          if (state.selected.includes(idx)) tile.classList.add('selected');
+          if (popIndices.includes(idx)) tile.classList.add('pop');
+          tile.dataset.idx = idx;
+          tile.textContent = ch;
+          gridEl.appendChild(tile);
+        });
+      }
+
+      function updateHUD() {
+        timeVal.textContent = state.timeLeft + 's';
+        timerPill.classList.toggle('timer-warn', state.timeLeft <= 10 && state.running);
+        scoreVal.textContent = state.score;
+        if (state.score > state.best) {
+          state.best = state.score;
+          localStorage.setItem(BEST_KEY, String(state.best));
+        }
+        bestVal.textContent = state.best;
+        streakText.textContent = `Streak: ${state.streak}×`;
+      }
+
+      function currentWord() {
+        return state.selected.map(i => state.board[i]).join('');
+      }
+
+      function isAdjacent(a, b) {
+        const ar = Math.floor(a / 5), ac = a % 5;
+        const br = Math.floor(b / 5), bc = b % 5;
+        return Math.abs(ar - br) <= 1 && Math.abs(ac - bc) <= 1 && a !== b;
+      }
+
+      function updateWordBar() {
+        const w = currentWord();
+        if (!w) {
+          wordBar.textContent = state.running ? 'DRAG TO SPELL' : 'READY';
+          wordBar.classList.remove('valid');
+          return;
+        }
+        wordBar.textContent = w;
+        const ok = w.length >= 3 && WORDS.has(w.toLowerCase());
+        wordBar.classList.toggle('valid', ok);
+      }
+
+      function startRun() {
+        clearInterval(state.timerId);
+        state.score = 0;
+        state.timeLeft = 60;
+        state.streak = 1;
+        state.selected = [];
+        state.running = true;
+        initBoard();
+        updateHUD();
+        updateWordBar();
+        overlay.classList.add('hidden');
+
+        state.timerId = setInterval(() => {
+          state.timeLeft--;
+          updateHUD();
+          if (state.timeLeft <= 0) {
+            clearInterval(state.timerId);
+            state.running = false;
+            state.dragging = false;
+            state.selected = [];
+            overlayTitle.textContent = `Time's Up!`;
+            overlayDesc.textContent = `Final Score: ${state.score} · Best: ${state.best}`;
+            startBtn.textContent = 'Play Again';
+            overlay.classList.remove('hidden');
+          }
+        }, 1000);
+      }
+
+      function commitSelection() {
+        if (!state.dragging) return;
+        state.dragging = false;
+        const w = currentWord().toLowerCase();
+
+        if (w.length >= 3 && WORDS.has(w)) {
+          const pts = w.length * 10 * state.streak;
+          state.score += pts;
+          if (w.length >= 5) state.timeLeft = Math.min(99, state.timeLeft + 4);
+          state.streak = Math.min(5, state.streak + 1);
+
+          const popped = [...state.selected];
+          // Cascade: replace popped tiles with new letters dropping in
+          for (let col = 0; col < 5; col++) {
+            const colVals = [];
+            for (let row = 0; row < 5; row++) {
+              const idx = row * 5 + col;
+              if (!popped.includes(idx)) colVals.push(state.board[idx]);
+            }
+            while (colVals.length < 5) colVals.unshift(randomLetter());
+            for (let row = 0; row < 5; row++) {
+              state.board[row * 5 + col] = colVals[row];
+            }
+          }
+          state.selected = [];
+          renderBoard(popped);
+          updateHUD();
+          updateWordBar();
+        } else {
+          if (w.length >= 3) state.streak = 1;
+          state.selected = [];
+          renderBoard();
+          updateHUD();
+          updateWordBar();
+        }
+      }
+
+      function handlePointerAt(clientX, clientY) {
+        if (!state.running || !state.dragging) return;
+        const target = document.elementFromPoint(clientX, clientY);
+        if (!target || !target.classList.contains('key-tile')) return;
+        const idx = parseInt(target.dataset.idx, 10);
+
+        if (state.selected.length === 0) {
+          state.selected.push(idx);
+          renderBoard();
+          updateWordBar();
+          return;
+        }
+
+        const last = state.selected[state.selected.length - 1];
+        if (idx === last) return;
+
+        // Backtrack one tile if user slides back
+        if (state.selected.length >= 2 && idx === state.selected[state.selected.length - 2]) {
+          state.selected.pop();
+          renderBoard();
+          updateWordBar();
+          return;
+        }
+
+        if (!state.selected.includes(idx) && isAdjacent(last, idx)) {
+          state.selected.push(idx);
+          renderBoard();
+          updateWordBar();
+        }
+      }
+
+      gridEl.addEventListener('pointerdown', e => {
+        if (!state.running) return;
+        state.dragging = true;
+        state.selected = [];
+        handlePointerAt(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (state.dragging) handlePointerAt(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('pointerup', commitSelection);
+      window.addEventListener('pointercancel', commitSelection);
+
+      shuffleBtn.addEventListener('click', () => {
+        if (!state.running) return;
+        state.streak = 1;
+        initBoard();
+        updateHUD();
+      });
+
+      startBtn.addEventListener('click', startRun);
+
+      initBoard();
+      updateHUD();
+    })();
+  </script>
+</body>
+</html>
