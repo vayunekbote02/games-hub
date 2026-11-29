@@ -374,6 +374,21 @@
           <span class="play-cta">Play →</span>
         </div>
       </a>
+
+      <a class="game-card emerald" href="wordle.html">
+        <div class="card-top">
+          <div class="game-icon">W</div>
+          <span class="stat-chip" id="wdStreak">Streak: 0</span>
+        </div>
+        <div class="card-body">
+          <h2>Wordle</h2>
+          <p>Guess the 5-letter word in 6 tries with classic green, dull yellow, and grey clues.</p>
+        </div>
+        <div class="card-footer">
+          <span class="tag">Word Puzzle</span>
+          <span class="play-cta">Play →</span>
+        </div>
+      </a>
     </section>
 
     <p class="footer-note">All bankroll &amp; high-score data is stored locally in your browser.</p>
@@ -413,6 +428,11 @@
           if (!Number.isNaN(v)) document.getElementById(id).textContent = 'Best: ' + v.toLocaleString('en-US');
         } catch (_) {}
       }
+
+      try {
+        const ws = JSON.parse(localStorage.getItem('studio_wordle_stats_v1') || '{}');
+        if (ws.streak) document.getElementById('wdStreak').textContent = 'Streak: ' + ws.streak;
+      } catch (_) {}
 
       renderBank();
       window.addEventListener('focus', renderBank);

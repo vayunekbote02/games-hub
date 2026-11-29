@@ -291,6 +291,7 @@
         roadStep: 14,
         roadHalfW: 54,
         phaseAcc: 0,
+        segmentCount: 0,
         lastTime: 0
       };
 
@@ -318,13 +319,28 @@
       function initRoad() {
         state.road = [];
         state.phaseAcc = 0;
+        state.segmentCount = 0;
         const startY = state.h * 0.78;
-        for (let i = -8; i < 65; i++) {
+        for (let i = -8; i < 45; i++) {
+          state.segmentCount++;
           state.road.push({
             x: state.w / 2,
             y: startY - i * state.roadStep,
             gate: false
           });
+        }
+      }
+
+      function onFirstSteer() {
+        if (state.hasSteered) return;
+        state.hasSteered = true;
+        // Add yellow gates to upcoming straight segments ahead of the car
+        let count = 0;
+        for (const pt of state.road) {
+          if (pt.y < state.car.y - 110) {
+            count++;
+            if (count % 16 === 0) pt.gate = true;
+          }
         }
       }
 
@@ -338,11 +354,11 @@
             targetX = state.w / 2 + Math.sin(state.phaseAcc) * amp + Math.sin(state.phaseAcc * 0.43) * (amp * 0.4);
           }
           const clampedX = Math.max(state.roadHalfW + 16, Math.min(state.w - state.roadHalfW - 16, targetX));
-          const idx = state.road.length;
+          state.segmentCount++;
           state.road.push({
             x: prev.x * 0.72 + clampedX * 0.28,
             y: prev.y - state.roadStep,
-            gate: state.hasSteered && idx % 16 === 0
+            gate: state.hasSteered && state.segmentCount % 16 === 0
           });
         }
         while (state.road.length > 0 && state.road[0].y > state.h + 140) {
@@ -424,9 +440,9 @@
         const scrollY = -vy * dt;
         if (state.hasSteered) {
           state.distAcc += scrollY;
-          if (state.distAcc >= 12) {
-            const pts = Math.floor(state.distAcc / 12);
-            state.distAcc -= pts * 12;
+          if (state.distAcc >= 6) {
+            const pts = Math.floor(state.distAcc / 6);
+            state.distAcc -= pts * 6;
             state.score += pts;
             updateHUD();
           }
@@ -568,7 +584,7 @@
         requestAnimationFrame(loop);
       }
 
-      const holdOn = () => { if (state.running) { state.holding = true; state.hasSteered = true; } };
+      const holdOn = () => { if (state.running) { state.holding = true; onFirstSteer(); } };
       const holdOff = () => { state.holding = false; };
 
       canvas.addEventListener('pointerdown', holdOn);
@@ -577,7 +593,7 @@
       document.addEventListener('keydown', e => {
         if (e.code === 'Space') {
           e.preventDefault();
-          if (state.running) { state.holding = true; state.hasSteered = true; }
+          if (state.running) { state.holding = true; onFirstSteer(); }
         }
       });
       document.addEventListener('keyup', e => {

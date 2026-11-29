@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Wordle — Studio Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #070b0a;
+      --bg-glow: #0f221d;
+      --glass-bg: rgba(15, 23, 21, 0.8);
+      --glass-border: rgba(255, 255, 255, 0.09);
+      --text-primary: #f4f6f5;
+      --text-secondary: #8ea199;
+
+      /* Classic Wordle Colors */
+      --w-green: #538d4e;
+      --w-yellow: #b59f3b;
+      --w-grey: #3a3a3c;
+      --w-key: #6b7280;
+      --w-tile-border: rgba(255, 255, 255, 0.16);
+      --w-tile-active: rgba(255, 255, 255, 0.42);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100dvh;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 8px) 10px env(safe-area-inset-bottom, 10px);
+      background: radial-gradient(ellipse 90% 50% at 50% 15%, var(--bg-glow) 0%, var(--bg-base) 75%);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 2px 6px;
+      flex-shrink: 0;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .lbl { color: var(--text-secondary); font-family: 'Inter', sans-serif; font-size: 10px; text-transform: uppercase; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 16px;
+      border-radius: 10px;
+      background: #f4f6f5;
+      color: #090d0c;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 40;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 6x5 Wordle Grid */
+    .board-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    .board {
+      display: grid;
+      grid-template-rows: repeat(6, 1fr);
+      gap: 6px;
+      height: min(100%, 372px);
+      aspect-ratio: 5 / 6;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .row.shake {
+      animation: shake 0.35s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .tile {
+      border: 2px solid var(--w-tile-border);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: clamp(22px, 4.2vh, 28px);
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.02);
+      transition: transform 0.12s ease, border-color 0.05s ease;
+    }
+
+    .tile.filled {
+      border-color: var(--w-tile-active);
+      animation: pop 0.12s ease;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    .tile.flip {
+      animation: flipTile 0.75s ease forwards;
+      transition: border-color 0.05s ease 0.36s, background-color 0.05s ease 0.36s;
+    }
+
+    @keyframes flipTile {
+      0% { transform: rotateX(0deg); }
+      49% { transform: rotateX(90deg); }
+      50% { transform: rotateX(90deg); }
+      100% { transform: rotateX(0deg); }
+    }
+
+    .tile.correct { background-color: var(--w-green); border-color: var(--w-green); }
+    .tile.present { background-color: var(--w-yellow); border-color: var(--w-yellow); }
+    .tile.absent  { background-color: var(--w-grey); border-color: var(--w-grey); }
+
+    /* On-Screen Keyboard */
+    .keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 0 2px;
+      flex-shrink: 0;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .key {
+      flex: 1;
+      max-width: 44px;
+      height: 50px;
+      border: none;
+      border-radius: 7px;
+      background: #4b5563;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.08s ease, background-color 0.2s ease;
+    }
+
+    .key:active { transform: scale(0.94); }
+    .key.wide { flex: 1.5; max-width: 66px; font-size: 11.5px; }
+    .key.correct { background-color: var(--w-green); }
+    .key.present { background-color: var(--w-yellow); }
+    .key.absent  { background-color: var(--w-grey); color: rgba(255, 255, 255, 0.55); }
+
+    /* End Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 9, 8, 0.8);
+      backdrop-filter: blur(10px);
+    }
+    .modal.hidden { display: none; }
+    .modal-card {
+      width: min(100%, 340px);
+      padding: 22px;
+      border-radius: 20px;
+      background: rgba(15, 23, 21, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-card h2 { font-size: 22px; font-weight: 700; }
+    .modal-card p { font-size: 14px; color: var(--text-secondary); }
+    .answer-badge {
+      display: inline-block;
+      margin: 0 auto;
+      padding: 6px 16px;
+      border-radius: 8px;
+      background: rgba(83, 141, 78, 0.25);
+      border: 1px solid var(--w-green);
+      color: #a7f3d0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      padding: 6px 0;
+    }
+    .stat-box strong { display: block; font-family: 'JetBrains Mono', monospace; font-size: 20px; }
+    .stat-box span { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; }
+    .btn-play {
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: var(--w-green);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="toast" class="toast"></div>
+
+    <header class="topbar">
+      <a class="back-btn" href="index.html">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Arcade
+      </a>
+      <div class="title">Wordle</div>
+      <div class="pill"><span class="lbl">Streak</span><span id="streakVal">0</span></div>
+    </header>
+
+    <main class="board-wrap">
+      <div class="board" id="board"></div>
+    </main>
+
+    <section class="keyboard" id="keyboard" aria-label="On-screen keyboard"></section>
+  </div>
+
+  <div class="modal hidden" id="endModal">
+    <div class="modal-card">
+      <h2 id="endTitle">Solved!</h2>
+      <div class="answer-badge" id="answerBadge">PLANT</div>
+      <p id="endSub">Nicely done.</p>
+      <div class="stats-row">
+        <div class="stat-box"><strong id="statPlayed">0</strong><span>Played</span></div>
+        <div class="stat-box"><strong id="statWins">0</strong><span>Won</span></div>
+        <div class="stat-box"><strong id="statStreak">0</strong><span>Streak</span></div>
+      </div>
+      <button class="btn-play" id="playAgainBtn">New Word</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STATS_KEY = 'studio_wordle_stats_v1';
+      const TARGETS = (
+        'about above actor acute admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone along ' +
+        'alter among anger angle angry apart apple apply arena argue arise array aside asset audio audit avoid award aware badge ' +
+        'baker basic beach began begin begun being below bench birth black blame blind block blood board boost booth bound brain ' +
+        'brand bread break breed brief bring broad broke brown build built buyer cable carry catch cause chain chair chart chase ' +
+        'cheap check chest chief child china chose civil claim class clean clear click clock close coach coast could count court ' +
+        'cover craft crash cream crime cross crowd crown curve cycle daily dance dated dealt death debut delay depth doubt dozen ' +
+        'draft drama drawn dream dress drink drive drove eager early earth eight elite empty enemy enjoy enter entry equal error ' +
+        'event every exact exist extra faith false fault fiber field fifth fifty fight final first fixed flash fleet floor fluid ' +
+        'focus force forth forum found frame fresh front fruit fully funny giant given glass globe going grace grade grand grant ' +
+        'grass great green gross group grown guard guess guest guide happy heart heavy hence horse hotel house human ideal image ' +
+        'index inner input issue joint judge known label large laser later laugh layer learn lease least leave legal level light ' +
+        'limit links lives local logic loose lower lucky lunch magic major maker march match maybe mayor meant media metal might ' +
+        'minor minus mixed model money month moral motor mount mouse mouth movie music needs never newly night noise north novel ' +
+        'nurse occur ocean offer often order other ought paint panel paper party peace phase phone photo piece pilot pitch place ' +
+        'plain plane plant plate point pound power press price pride prime print prior prize proof proud prove queen quick quiet ' +
+        'quite radio raise range rapid ratio reach react ready refer right rival river rough round route royal rural scale scene ' +
+        'scope score sense serve seven shall shape share sharp sheet shelf shell shift shirt shock shoot short shown sight since ' +
+        'skill sleep slide small smart smile smoke solid solve sorry sound south space spare speak speed spend spent split spoke ' +
+        'sport staff stage stake stand start state steam steel stick still stock stone stood store storm story strip stuck study ' +
+        'stuff style sugar suite super sweet table taken taste teach teeth thank theme there thick thing think third those three ' +
+        'threw throw tight tired title today topic total touch tough tower track trade train treat trend trial tried truck truly ' +
+        'trust truth twice under union unity until upper upset urban usage usual valid value video virus visit vital voice waste ' +
+        'watch water wheel where which while white whole whose woman world worry worse worst worth would wound write wrong wrote ' +
+        'yield young youth'
+      ).toUpperCase().split(' ');
+
+      const EXTRA_VALID = (
+        'aback abase abate abbey abbot abhor abide abled abode abort abyss acorn acted adieu adore adorn adult affix afire afoot ' +
+        'after again agape agate agent agile aging aglow agony agree ahead aider aisle alarm album alert algae alibi alien align ' +
+        'alike alive allay alley allot allow alloy aloft alone along aloof aloud alpha altar alter amass amaze amber amble amend ' +
+        'amiss amity among ample amply amuse angel anger angle angry angst anime ankle annex annoy annul anode antic anvil aorta ' +
+        'apart aphid aping apnea apple apply apron aptly arbor ardor arena argue arise armor aroma arose array arrow arson artsy ' +
+        'ascot ashen aside askew assay asset atoll atone attic audio audit augur aunty avail avert avian avoid await awake award ' +
+        'aware awash awful awoke axial axiom axion azure bacon badge badly bagel baggy baker baler balmy banal banjo barge baron ' +
+        'basal basic basil basin basis baste batch bathe baton batty bawdy bayou beach beady beard beast beech beefy befit began ' +
+        'begat beget begin begun being belch belie belle belly below bench beret berry berth beset betel bevel bezel bible bicep ' +
+        'biddy bigot bilge billy binge bingo biome birch birth bison bitty black blade blame bland blank blare blast blaze bleak ' +
+        'bleat bleed bleep blend bless blimp blind blink bliss blitz bloat block bloke blond blood bloom blown bluer bluff blunt ' +
+        'blurb blurt blush board boast bobby boney bongo bonus booby boost booth booty booze boozy borax borne bosom bossy botch ' +
+        'bough boule bound bowel boxer brace braid brain brake brand brash brass brave bravo brawl brawn bread break breed briar ' +
+        'bribe brick bride brief brine bring brink briny brisk broad broil broke brood brook broom broth brown brunt brush brute ' +
+        'buddy budge buggy bugle build built bulge bulky bully bunch bunny burly burnt burst bused bushy butch butte buxom buyer ' +
+        'bylaw cabal cabby cabin cable cacao cache cacti caddy cadet cagey cairn camel cameo canal candy canny canoe canon caper ' +
+        'caput carat cargo carol carry carve caste catch cater catty caulk cause cavil cease cedar cello chafe chaff chain chair ' +
+        'chalk champ chant chaos chard charm chart chase chasm cheap cheat check cheek cheer chess chest chick chide chief child ' +
+        'chili chill chime china chirp chock choir choke chord chore chose chuck chump chunk churn chute cider cigar cinch circa ' +
+        'civic civil clack claim clamp clang clank clash clasp class clean clear cleat cleft clerk click cliff climb cling clink ' +
+        'cloak clock clone close cloth cloud clout clove clown cluck clued clump clung coach coast cobra cocoa colon color comet ' +
+        'comfy comic comma conch condo conic copse coral corer corny couch cough could count coupe court coven cover covet covey ' +
+        'cower coyly crack craft cramp crane crank crash crass crate crave crawl craze crazy creak cream credo creed creek creep ' +
+        'creme crepe crept cress crest crick cried crier crime crimp crisp croak crock crone crony crook cross croup crowd crown ' +
+        'crude cruel crumb crump crush crust crypt cubic cumin curio curly curry curse curve curvy cutie cyber cycle cynic'
+      ).toUpperCase().split(' ');
+
+      const VALID_WORDS = new Set([...TARGETS, ...EXTRA_VALID]);
+      const KB_ROWS = [
+        ['Q','W','E','R','T','Y','U','I','O','P'],
+        ['A','S','D','F','G','H','J','K','L'],
+        ['ENTER','Z','X','C','V','B','N','M','⌫']
+      ];
+
+      const boardEl = document.getElementById('board');
+      const kbEl = document.getElementById('keyboard');
+      const toastEl = document.getElementById('toast');
+      const streakVal = document.getElementById('streakVal');
+      const endModal = document.getElementById('endModal');
+      const endTitle = document.getElementById('endTitle');
+      const endSub = document.getElementById('endSub');
+      const answerBadge = document.getElementById('answerBadge');
+      const statPlayed = document.getElementById('statPlayed');
+      const statWins = document.getElementById('statWins');
+      const statStreak = document.getElementById('statStreak');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+
+      function loadStats() {
+        try {
+          const s = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
+          return { played: s.played || 0, wins: s.wins || 0, streak: s.streak || 0 };
+        } catch (_) { return { played: 0, wins: 0, streak: 0 }; }
+      }
+
+      function saveStats() {
+        try { localStorage.setItem(STATS_KEY, JSON.stringify(state.stats)); } catch (_) {}
+      }
+
+      const state = {
+        target: '',
+        row: 0,
+        col: 0,
+        guesses: Array.from({ length: 6 }, () => ['', '', '', '', '']),
+        locked: false,
+        over: false,
+        keyStates: {}, // letter -> 'correct' | 'present' | 'absent'
+        stats: loadStats()
+      };
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
+      }
+
+      function buildBoard() {
+        boardEl.innerHTML = '';
+        for (let r = 0; r < 6; r++) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.id = `row-${r}`;
+          for (let c = 0; c < 5; c++) {
+            const tile = document.createElement('div');
+            tile.className = 'tile';
+            tile.id = `tile-${r}-${c}`;
+            row.appendChild(tile);
+          }
+          boardEl.appendChild(row);
+        }
+      }
+
+      function buildKeyboard() {
+        kbEl.innerHTML = '';
+        KB_ROWS.forEach(keys => {
+          const row = document.createElement('div');
+          row.className = 'kb-row';
+          keys.forEach(k => {
+            const btn = document.createElement('button');
+            btn.className = 'key' + (k === 'ENTER' || k === '⌫' ? ' wide' : '');
+            btn.textContent = k;
+            btn.dataset.key = k;
+            btn.addEventListener('click', () => handleKey(k));
+            row.appendChild(btn);
+          });
+          kbEl.appendChild(row);
+        });
+      }
+
+      function updateKeyboardUI() {
+        kbEl.querySelectorAll('.key').forEach(btn => {
+          const k = btn.dataset.key;
+          btn.classList.remove('correct', 'present', 'absent');
+          if (state.keyStates[k]) btn.classList.add(state.keyStates[k]);
+        });
+      }
+
+      function updateStatsUI() {
+        streakVal.textContent = state.stats.streak;
+        statPlayed.textContent = state.stats.played;
+        statWins.textContent = state.stats.wins;
+        statStreak.textContent = state.stats.streak;
+      }
+
+      function startNewGame() {
+        state.target = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+        state.row = 0;
+        state.col = 0;
+        state.guesses = Array.from({ length: 6 }, () => ['', '', '', '', '']);
+        state.locked = false;
+        state.over = false;
+        state.keyStates = {};
+        endModal.classList.add('hidden');
+        buildBoard();
+        updateKeyboardUI();
+        updateStatsUI();
+      }
+
+      function handleKey(k) {
+        if (state.locked || state.over) return;
+
+        if (k === '⌫' || k === 'BACKSPACE') {
+          if (state.col > 0) {
+            state.col--;
+            state.guesses[state.row][state.col] = '';
+            const tile = document.getElementById(`tile-${state.row}-${state.col}`);
+            tile.textContent = '';
+            tile.classList.remove('filled');
+          }
+          return;
+        }
+
+        if (k === 'ENTER') {
+          if (state.col < 5) {
+            const rowEl = document.getElementById(`row-${state.row}`);
+            rowEl.classList.remove('shake');
+            void rowEl.offsetWidth;
+            rowEl.classList.add('shake');
+            showToast('Not enough letters');
+            return;
+          }
+          submitRow();
+          return;
+        }
+
+        if (/^[A-Z]$/.test(k) && state.col < 5) {
+          state.guesses[state.row][state.col] = k;
+          const tile = document.getElementById(`tile-${state.row}-${state.col}`);
+          tile.textContent = k;
+          tile.classList.add('filled');
+          state.col++;
+        }
+      }
+
+      function evaluateGuess(guess, target) {
+        const res = Array(5).fill('absent');
+        const counts = {};
+        for (let i = 0; i < 5; i++) {
+          const ch = target[i];
+          counts[ch] = (counts[ch] || 0) + 1;
+        }
+        // Pass 1: exact greens
+        for (let i = 0; i < 5; i++) {
+          if (guess[i] === target[i]) {
+            res[i] = 'correct';
+            counts[guess[i]]--;
+          }
+        }
+        // Pass 2: dull yellows
+        for (let i = 0; i < 5; i++) {
+          if (res[i] === 'correct') continue;
+          const ch = guess[i];
+          if (counts[ch] > 0) {
+            res[i] = 'present';
+            counts[ch]--;
+          }
+        }
+        return res;
+      }
+
+      async function isRecognisedWord(word) {
+        if (VALID_WORDS.has(word)) return true;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 1400);
+          const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.toLowerCase()}`, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (res.ok) {
+            VALID_WORDS.add(word);
+            return true;
+          }
+          return false;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function submitRow() {
+        const guess = state.guesses[state.row].join('');
+        state.locked = true;
+        const ok = await isRecognisedWord(guess);
+        if (!ok) {
+          state.locked = false;
+          const rowEl = document.getElementById(`row-${state.row}`);
+          rowEl.classList.remove('shake');
+          void rowEl.offsetWidth;
+          rowEl.classList.add('shake');
+          showToast('Not in word list');
+          return;
+        }
+
+        const result = evaluateGuess(guess, state.target);
+        const r = state.row;
+
+        const priority = { correct: 3, present: 2, absent: 1 };
+        for (let c = 0; c < 5; c++) {
+          const tile = document.getElementById(`tile-${r}-${c}`);
+          const status = result[c];
+          const letter = guess[c];
+
+          setTimeout(() => {
+            tile.classList.add('flip', status);
+            if (!state.keyStates[letter] || priority[status] > priority[state.keyStates[letter]]) {
+              state.keyStates[letter] = status;
+            }
+            if (c === 4) {
+              setTimeout(() => {
+                updateKeyboardUI();
+                finishRowCheck(guess);
+              }, 550);
+            }
+          }, c * 240);
+        }
+      }
+
+      function finishRowCheck(guess) {
+        state.locked = false;
+        if (guess === state.target) {
+          state.over = true;
+          state.stats.played++;
+          state.stats.wins++;
+          state.stats.streak++;
+          saveStats();
+          updateStatsUI();
+          setTimeout(() => {
+            endTitle.textContent = 'Splendid!';
+            answerBadge.textContent = state.target;
+            endSub.textContent = `Solved in ${state.row + 1} / 6 guesses.`;
+            endModal.classList.remove('hidden');
+          }, 420);
+          return;
+        }
+
+        state.row++;
+        state.col = 0;
+
+        if (state.row >= 6) {
+          state.over = true;
+          state.stats.played++;
+          state.stats.streak = 0;
+          saveStats();
+          updateStatsUI();
+          setTimeout(() => {
+            endTitle.textContent = 'Out of Guesses';
+            answerBadge.textContent = state.target;
+            endSub.textContent = 'Better luck next word!';
+            endModal.classList.remove('hidden');
+          }, 420);
+        }
+      }
+
+      document.addEventListener('keydown', e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toUpperCase();
+        if (k === 'ENTER' || k === 'BACKSPACE' || /^[A-Z]$/.test(k)) {
+          e.preventDefault();
+          handleKey(k);
+        }
+      });
+
+      playAgainBtn.addEventListener('click', startNewGame);
+
+      buildKeyboard();
+      startNewGame();
+    })();
+  </script>
+</body>
+</html>
